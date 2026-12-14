@@ -1,0 +1,61 @@
+name: Windows Desktop
+on:
+  push:
+    branches: [main, 'verify/**']
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'test/windows-desktop.mjs'
+      - 'lib/**'
+      - 'package.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    env:
+      DSH_HOME: ${{ runner.temp }}\inbox-dsh
+      DSH_AGENTS_HOME: ${{ runner.temp }}\inbox-agents
+      DSH_VERSION: 0.3.0-rc.2
+      DSH_SHA512: NZ65rWC/sdicOeSLc57jshUH9ELEtakAJBkWCgR9IoEXKX/8ovks6DuJlNZ7UOp+ASKtGMRp5a4mC5FLKUQISw==
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify and extract official DSH Desktop x64
+        run: |
+          $url = "https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-$env:DSH_VERSION-win-x64.exe"
+          $installer = "$env:RUNNER_TEMP\dsh.exe"
+          curl.exe --fail --location --retry 2 --max-time 180 "$url" -o "$installer"
+          if ($LASTEXITCODE -ne 0) { throw "Desktop download failed" }
+          $hash = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $installer -Algorithm SHA512).Hash))
+          if ($hash -cne $env:DSH_SHA512) { throw "Unexpected DSH installer checksum" }
+          7z x "$installer" "-o$env:RUNNER_TEMP\nsis" -y
+          $payload = Get-ChildItem "$env:RUNNER_TEMP\nsis" -Filter 'app-64.7z' -Recurse | Select-Object -First 1
+          if (!$payload) { throw "Missing x64 payload" }
+          7z x $payload.FullName "-o$env:RUNNER_TEMP\desktop" -y
+          if ($LASTEXITCODE -ne 0) { throw "Desktop extraction failed" }
+      - name: Load packed workbench in a clean desktop profile
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP\driver" --ignore-scripts --no-audit --no-fund playwright-core@1.64.1
+          if ($LASTEXITCODE -ne 0) { throw "Test driver installation failed" }
+          $package = npm pack --silent --pack-destination "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE -ne 0) { throw "Packaging failed" }
+          $profile = "$env:DSH_HOME\profiles\desktop"
+          $plugin = "$profile\local-plugins\dsh-session-inbox"
+          New-Item -ItemType Directory -Path $plugin -Force | Out-Null
+          tar -xzf "$env:RUNNER_TEMP\$package" --strip-components 1 -C "$plugin"
+          if ($LASTEXITCODE -ne 0) { throw "Plugin extraction failed" }
+          Set-Content -Encoding utf8 -Path "$profile\cordis.patch.yml" -Value "- insert:`n    - id: session-inbox-local`n      name: ./local-plugins/dsh-session-inbox/lib/index.js"
+          node test/windows-desktop.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-desktop
+          path: |
+            windows-desktop.json
+            windows-desktop.png

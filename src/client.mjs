@@ -13,7 +13,9 @@ function inboxMissingCapabilities(props, ctx) {
     'open', 't', 'renderSlot', 'requestSessionRename', 'unarchiveSession'];
   // openSessionMenu is deliberately absent: 0.2.2-rc.2 routes the row menu
   // through useContextMenu().getTriggerProps instead, and either path works.
-  if (props.useContextMenu != null) required.push('useContextMenu', 'useContextMenuTarget', 'useSessionAccess');
+  if (props.useContextMenu != null) {
+    required.push('useContextMenu', props.useContextMenuOpener ? 'useContextMenuOpener' : 'useContextMenuTarget', 'useSessionAccess');
+  }
   if (props.useWorkspaceShortcuts != null) required.push('useWorkspaceShortcuts', 'expandSidebar');
   if (props.useSessionAccess != null) required.push('useSessionAccess');
   const missing = required.filter(name => typeof props[name] !== 'function');
@@ -129,9 +131,13 @@ function inboxCreateBrowser(OriginalBrowser, ctx) {
   function UnifiedInboxRow(props) {
     const { native, row } = props;
     const { getTriggerProps } = native.useContextMenu();
-    const menuOpen = native.useContextMenuTarget(target => target?.kind === 'session' && target.value.sessionId === row.id);
+    // DSH 0.3 tracks the opener rather than exposing the active target.
+    const opener = native.useContextMenuOpener ? react.useId() : undefined;
+    const menuOpen = native.useContextMenuOpener
+      ? native.useContextMenuOpener(active => active === opener)
+      : native.useContextMenuTarget(target => target?.kind === 'session' && target.value.sessionId === row.id);
     const renamable = native.useSessionAccess(row.id, 'session/rename');
-    const trigger = getTriggerProps(row.blank ? undefined : { kind: 'session', value: { sessionId: row.id, displayTitle: row.title } });
+    const trigger = getTriggerProps(row.blank ? undefined : { kind: 'session', value: { sessionId: row.id, displayTitle: row.title } }, undefined, opener);
     return renderInboxRow(props, { menuOpen, renamable, trigger,
       wrap: button => button,
       open: event => {

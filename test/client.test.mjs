@@ -46,9 +46,9 @@ function nodes(tree) {
   return !tree || typeof tree !== 'object' ? [] : [tree, ...tree.children.flatMap(nodes), ...nodes(tree.props.anchor)];
 }
 
-function rowFixture({ blank = false, renamable = true, active = null, legacy = false, accessHook = true, triggerOpens = false } = {}) {
+function rowFixture({ blank = false, renamable = true, active = null, legacy = false, accessHook = true, opener = false, triggerOpens = false } = {}) {
   const calls = [];
-  const react = { createElement: h, Component: class {}, Fragment: 'Fragment',
+  const react = { useId: () => 'row-id', createElement: h, Component: class {}, Fragment: 'Fragment',
     useState: value => [typeof value === 'function' ? value() : value, next => calls.push({ kind: 'state', next })],
     useMemo: fn => fn(), useCallback: fn => fn, useRef: current => ({ current }), useEffect: () => {} };
   const context = vm.createContext({ ...model, react, window: {}, INBOX_PLUGIN_VERSION: 'test', INBOX_HAS_LEADING_SLOT: true,
@@ -68,8 +68,8 @@ function rowFixture({ blank = false, renamable = true, active = null, legacy = f
     useWorkspaces: select => select({ items: [], archivedSessionIds: [], pinnedSessionIds: [] }),
     usePanelInfo: select => select({ activePanelId: null }),
     useWorkspaceShortcuts: select => select({ searchRequest: 0 }),
-    useContextMenu: () => ({ getTriggerProps(target) {
-      calls.push({ kind: 'trigger', target });
+    useContextMenu: () => ({ getTriggerProps(target, handlers, id) {
+      calls.push({ kind: 'trigger', target, id });
       if (!target) return {};
       if (triggerOpens) return { tabIndex: 0, onKeyDown: 'native-keyboard',
         onContextMenu: event => calls.push({ kind: 'native-open', event }) };
@@ -82,6 +82,10 @@ function rowFixture({ blank = false, renamable = true, active = null, legacy = f
     renderSlot: (name, ...args) => { calls.push({ kind: 'slot', name, args }); return null; },
     t: key => key,
   };
+  if (opener) {
+    delete props.useContextMenuTarget;
+    props.useContextMenuOpener = select => select(active);
+  }
   if (triggerOpens) delete props.openSessionMenu;
   if (legacy) {
     delete props.useContextMenu;
@@ -168,4 +172,13 @@ test('legacy rows retain native menu entries and their open-state hook context',
   assert.equal(rowFixture({ legacy: true, blank: true }).anchor.props.onContextMenu, undefined);
   assert.equal(rowFixture({ legacy: true, renamable: false }).title.props.onDoubleClick, undefined);
   assert.equal(typeof rowFixture({ legacy: true, accessHook: false }).title.props.onDoubleClick, 'function');
+});
+
+test('0.3 identifies the open menu by its row opener and keeps other rows inactive', () => {
+  for (const active of ['row-id', 'other-row']) {
+    const fixture = rowFixture({ opener: true, active, triggerOpens: true });
+    assert.equal(fixture.calls.find(call => call.kind === 'trigger').id, 'row-id');
+    assert.equal(fixture.menu.props['aria-expanded'], active === 'row-id');
+    assert.equal(fixture.tree.props.disabled, active === 'row-id');
+  }
 });

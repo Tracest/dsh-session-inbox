@@ -1,8 +1,15 @@
 /** Resolve the official shell's current CSS-module hashes, rather than the vendored build's hashes. */
-function inboxResolveShellCss(template) {
+function inboxSidebarSheets() {
   const owner = '@deepseek-ai/dsh-client-ui-sidebar';
-  const sheets = [...document.querySelectorAll(`style[data-plugin-css="${owner}/SidebarRoot.module.css"]`)]
+  return [
+    ...document.querySelectorAll(`style[data-plugin-css="${owner}/SidebarRoot.module.css"]`),
+    ...document.querySelectorAll('style[data-path="src/client/SidebarRoot.module.css"]'),
+  ]
     .filter(style => style.dataset.plugin === owner);
+}
+
+function inboxResolveShellCss(template) {
+  const sheets = inboxSidebarSheets();
   if (sheets.length !== 1) throw new Error('Session workbench requires one loaded native SidebarRoot stylesheet.');
   const classes = {};
   // These wrappers were introduced after the first supported sidebar. Their
@@ -46,30 +53,52 @@ function inboxResolveShellCss(template) {
 /** Retain the official shell and all its plugin seats; scope presentation overrides to workbench mode. */
 function inboxInstallShell(ctx) {
   ctx.effect(() => {
-    const css = inboxResolveShellCss(INBOX_CSS);
-    // Native fallback sheets share the plugin ID; replace only the compact shell's own sheet.
-    const selector = 'style[data-inbox-shell="dsh-session-inbox"]';
-    document.querySelectorAll(selector).forEach(style => style.remove());
-    const style = document.createElement('style');
-    style.dataset.plugin = 'dsh-session-inbox';
-    style.dataset.inboxShell = 'dsh-session-inbox';
-    style.textContent = css;
-    document.head.appendChild(style);
-    const bridge = window.__DSH_SESSION_INBOX_BRIDGE__;
-    const render = () => {
-      const enabled = bridge?.enabled !== false;
-      if (enabled && ![...document.querySelectorAll(selector)].includes(style)) document.head.appendChild(style);
-      document.documentElement.dataset.inboxMode = enabled ? inboxReadModeSnapshot() : 'original';
+    // In 0.3 the renderer installs native styles only after plugin startup.
+    if (inboxSidebarSheets().length || typeof MutationObserver === 'undefined') return inboxMountShell();
+    let dispose;
+    const observer = new MutationObserver(() => {
+      if (!inboxSidebarSheets().length) return;
+      stop();
+      try { dispose = inboxMountShell(); }
+      catch (error) { window.__DSH_SESSION_INBOX_BRIDGE__.fail('sidebar-contract-changed: ' + error.message); }
+    });
+    const stop = () => {
+      observer.disconnect();
+      clearTimeout(timer);
     };
-    render();
-    const unsubscribe = inboxSubscribeMode(render);
-    const unsubscribeBridge = bridge?.subscribe(render);
-    return () => {
-      unsubscribe();
-      unsubscribeBridge?.();
-      // A previous module can dispose after its replacement has already taken ownership.
-      if ([...document.querySelectorAll(selector)].includes(style)) delete document.documentElement.dataset.inboxMode;
-      style.remove();
-    };
+    const timer = setTimeout(() => {
+      stop();
+      window.__DSH_SESSION_INBOX_BRIDGE__.fail('sidebar-styles-unavailable');
+    }, 15000);
+    observer.observe(document.head, { childList: true });
+    return () => { stop(); dispose?.(); };
   }, 'session-inbox: compact native shell');
+}
+
+function inboxMountShell() {
+  const css = inboxResolveShellCss(INBOX_CSS);
+  // Native fallback sheets share the plugin ID; replace only the compact shell's own sheet.
+  const selector = 'style[data-inbox-shell="dsh-session-inbox"]';
+  document.querySelectorAll(selector).forEach(style => style.remove());
+  const style = document.createElement('style');
+  style.dataset.plugin = 'dsh-session-inbox';
+  style.dataset.inboxShell = 'dsh-session-inbox';
+  style.textContent = css;
+  document.head.appendChild(style);
+  const bridge = window.__DSH_SESSION_INBOX_BRIDGE__;
+  const render = () => {
+    const enabled = bridge?.enabled !== false;
+    if (enabled && ![...document.querySelectorAll(selector)].includes(style)) document.head.appendChild(style);
+    document.documentElement.dataset.inboxMode = enabled ? inboxReadModeSnapshot() : 'original';
+  };
+  render();
+  const unsubscribe = inboxSubscribeMode(render);
+  const unsubscribeBridge = bridge?.subscribe(render);
+  return () => {
+    unsubscribe();
+    unsubscribeBridge?.();
+    // A previous module can dispose after its replacement has already taken ownership.
+    if ([...document.querySelectorAll(selector)].includes(style)) delete document.documentElement.dataset.inboxMode;
+    style.remove();
+  };
 }

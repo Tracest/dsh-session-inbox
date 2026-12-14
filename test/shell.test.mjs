@@ -146,11 +146,37 @@ test('another plugin cannot supply the native sidebar class map', () => {
 
 for (const version of versions) test(`${version} resolves the actual sidebar stylesheet, including older optional wrappers`, () => {
   const original = fs.readFileSync(new URL(`../vendor/sidebar-client-${version}.js`, import.meta.url), 'utf8');
-  const css = [...original.matchAll(/^\s*const css(?:\$\d)? = ("(?:\\.|[^"\\])*");$/gm)]
-    .map(match => JSON.parse(match[1])).find(value => /\.[\w-]+_root(?![\w-])/.test(value));
+  let registration;
+  vm.runInNewContext(original, { window: { __ModuleLoader__: { load(value) { registration = value; } } } });
+  const path = 'src/client/SidebarRoot.module.css';
+  const css = registration.meta?.().stylesheets[path].text({}) ??
+    [...original.matchAll(/const css(?:\$\d+)?\s*=\s*("(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)/g)]
+      .map(match => vm.runInNewContext(match[1])).find(value => /\.[\w-]+_root(?![\w-])/.test(value));
+  assert.ok(css, 'the current native sheet must come from the fixture');
   const fixture = shellFixture(css);
+  if (registration.meta) fixture.styles[0].dataset = { plugin: registration.id, path };
   fixture.start();
   const installed = fixture.styles.find(style => style.dataset.inboxShell === 'dsh-session-inbox').textContent;
   assert.ok(!installed.includes('.dsi-shell-'));
   assert.equal(fixture.document.documentElement.dataset.inboxMode, 'inbox');
+});
+
+test('delayed 0.3 renderer styles install once and are released on dispose', () => {
+  const fixture = shellFixture();
+  const sheet = fixture.styles.shift();
+  sheet.dataset = {plugin: '@deepseek-ai/dsh-client-ui-sidebar', path: 'src/client/SidebarRoot.module.css'};
+  let ready, disconnected = false, dispose;
+  const sandbox = vm.createContext({document:fixture.document,window:{},INBOX_CSS:template,
+    inboxReadModeSnapshot:()=> 'inbox',inboxSubscribeMode:()=>()=>{}, setTimeout, clearTimeout,
+    MutationObserver:class {constructor(cb){ready=cb} observe(){} disconnect(){disconnected=true}}});
+  vm.runInContext(source,sandbox);
+  sandbox.inboxInstallShell({effect(cb){dispose=cb()}});
+  assert.equal(fixture.document.documentElement.dataset.inboxMode,undefined);
+  fixture.styles.push(sheet);
+  ready();
+  assert.ok(disconnected);
+  assert.equal(fixture.document.documentElement.dataset.inboxMode,'inbox');
+  dispose();
+  assert.ok(fixture.styles.includes(sheet));
+  assert.equal(fixture.document.documentElement.dataset.inboxMode,undefined);
 });

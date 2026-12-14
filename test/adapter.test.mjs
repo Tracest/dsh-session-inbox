@@ -31,6 +31,11 @@ for (const version of versions) test(`${version}: current native factory and all
     return {};
   });
   assert.equal(typeof exports.apply, 'function');
+  assert.equal(sandbox.window.__DSH_SESSION_INBOX_BRIDGE__.reason, undefined);
+  if (upstream.includes('meta:()=>({stylesheets:')) {
+    const sheets = registration.meta().stylesheets;
+    assert.ok(sheets['src/client/rows/WorkspaceBrowser.module.css'].text({}).includes('_searchExpanded'));
+  }
   assert.equal(exports.inject.includes('contextMenus'), /["'`]contextMenus["'`]/.test(upstream));
   // 0.2.2-rc.2 is minified: the same literals are template literals on one line.
   const literals = kind => [...upstream.matchAll(new RegExp(`const ${kind}(?:\\$\\d+)?\\s*=\\s*("(?:\\\\.|[^"\\\\])*"|\`(?:\\\\.|[^\`\\\\])*\`)`, 'g'))]

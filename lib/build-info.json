@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.6.1",
   "strategy": "structural-native-factory",
   "engineRange": ">=0.1.7-rc.1 <0.2.2-alpha.2 || >0.2.2-alpha.2 <1.0.0-0",
   "regressionVersions": [
@@ -19,7 +19,9 @@
     "0.2.1-rc.5",
     "0.2.2-alpha.3",
     "0.2.2-rc.1",
-    "0.2.2-rc.2"
+    "0.2.2-rc.2",
+    "0.3.0-rc.1",
+    "0.3.0-rc.2"
   ],
   "upstreamSha256": {
     "0.1.7-rc.1": {
@@ -89,6 +91,14 @@
     "0.2.2-rc.2": {
       "workspace": "b3977271c8fba3ba53d7186291118807ab3899f13a6fb26e90902cc75880b690",
       "sidebar": "92b91ebc0f54100c275152d72adaa71ccecb71b148de13053413af6df9f5b66f"
+    },
+    "0.3.0-rc.1": {
+      "workspace": "72586b2d0f3f15abe8565846eea854ba69efc78662b6bbc2f05e1b385b3340ce",
+      "sidebar": "fdcfc8ba5e5c10fa5cfee23ea0f31fa027593847e3a7fb53ef989b1f5e1e4234"
+    },
+    "0.3.0-rc.2": {
+      "workspace": "72586b2d0f3f15abe8565846eea854ba69efc78662b6bbc2f05e1b385b3340ce",
+      "sidebar": "2474c968d01b3e1a3acc7e24ca043415429ca6c161b9617c96638f1c8ca20ea8"
     }
   }
 }

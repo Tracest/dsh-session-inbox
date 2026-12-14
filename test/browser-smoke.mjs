@@ -34,7 +34,8 @@ await page.route(u=>u.pathname==='/',async route=>{
  body=body.replaceAll('const list = props.useSessions(snapshot => snapshot);','const rawList = props.useSessions(snapshot => snapshot); const list = react.useMemo(() => ({...rawList, byId: Object.fromEntries(Object.entries(rawList.byId).map(([id,row]) => [id,{...row,blank:false}]))}),[rawList]);');
  await route.fulfill({response,body});
 });
-const report={version,plugin:'0.5.0',platform:process.platform,browser:browser.version(),scope:'Real isolated official DSH Web runtime and headless Chromium browser; empty fixture sessions presented as nonblank in the workbench only; no model API calls',checks:[]};
+const plugin=JSON.parse(await fs.readFile(new URL('../package.json',import.meta.url),'utf8')).version;
+const report={version,plugin,platform:process.platform,browser:browser.version(),scope:'Real isolated official DSH Web runtime and headless Chromium browser; empty fixture sessions presented as nonblank in the workbench only; no model API calls',checks:[]};
 const check=(name)=>{report.checks.push(name);console.log(version+' PASS '+name);};
 let stage='startup';
 try {
@@ -164,15 +165,15 @@ try {
    if(owner>=0){
      const hook=body.indexOf('exports.apply = apply;',owner);
      assert.ok(hook>owner);
-     body=body.slice(0,hook)+'/* simulated future native revision */ '+body.slice(hook);
+     body=body.slice(0,hook)+'exports.simulatedRevision = true; '+body.slice(hook);
      report.changedNativeAssets++;
    }
    await route.fulfill({response,body});
  });
  await page.reload();
- await page.waitForFunction(()=>window.__DSH_SESSION_INBOX_BRIDGE__?.reason==='native-factory-changed');
+ await page.waitForFunction(()=>window.__DSH_SESSION_INBOX_BRIDGE__?.reason==='native-structure-changed');
  assert.ok(report.changedNativeAssets>0,'The actual current native module must have changed');
- await page.getByText('会话工作台暂用 DSH 原生列表',{exact:true}).waitFor();
+ await page.getByText('会话工作台暂用原生列表 · native-structure-changed',{exact:true}).waitFor();
  await page.locator(nativeBaseline.selector).waitFor();
  await page.waitForFunction(({selector,text})=>document.querySelector(selector)?.innerText===text,nativeBaseline,{timeout:10000});
  assert.equal(await page.locator('.dsi-root').count(),0);
