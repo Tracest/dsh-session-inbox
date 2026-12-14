@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.1 — 2026-12-14
+
+- Restore the workbench on DSH 0.3.0-rc.1 and rc.2. Preserve stylesheet metadata
+  when decorating the native workspace and use the updated UI primitives.
+- Wait for the desktop renderer to mount its sidebar stylesheet. Disconnect
+  the observer on mount, timeout or disposal.
+- Track the active session menu by opener ID on 0.3 while retaining older hooks.
+- Add both 0.3 release candidates to the 19-pair regression matrix and exercise
+  the packed plugin in a clean Windows Desktop profile.
+- Run 97 JavaScript and 6 installer tests. Test native fallback with a real
+  factory change because the fingerprint ignores comments.
+
 ## 0.6.0 — 2026-11-12
 
 - Match native hooks by structure instead of by exact bytes. Canonical anchors strip

@@ -7,15 +7,13 @@ by project when needed, review completed or actionable chats in an **untitled
 upper inbox**, keep unattended runs in a bottom **Working** shelf, and manually
 move finished work into **Settled**. Restore the original DSH layout with one click.
 
-The current workbench labels are Chinese. Version `0.6.0` retains the rounded
-monochrome icons and bottom floating Undo notice: five seconds, paused while
-hovered or focused, without shifting the list. It also rebuilds the compact shell
-for DSH 0.2.2's nested sidebar, so the panel seats stay on one row and the Working
-and Settled shelves stay pinned below the inbox instead of floating mid-list.
+Version `0.6.1` restores the workbench on DSH 0.3.0-rc.1 and rc.2. It waits
+for the native sidebar styles, keeps the session menu connected to its row,
+and uses the existing local organization records. The interface is in Chinese.
 
 ## Compatibility policy
 
-Version 0.6.0 admits DSH **0.1.7-rc.1 up to, but not including, 1.0.0 prereleases**,
+Version 0.6.1 admits DSH **0.1.7-rc.1 up to, but not including, 1.0.0 prereleases**,
 excluding the known-broken **0.2.2-alpha.2**. DSH evaluates prereleases with
 `includePrerelease: true`. Build metadata does not change this policy.
 
@@ -26,7 +24,7 @@ structure, with whitespace, comments and quote style ignored, so a reformatted o
 minified release keeps working while a real shape change does not. Native
 services, menus, dependencies and CSS remain owned by the current DSH release.
 Changed hooks, missing capabilities, rendering errors and plugin disposal retain
-or restore the current native session list, with a brief fallback notice when needed.
+or restore the current native session list, with a dismissible fallback notice.
 Installed DSH files and conversation records are never patched.
 
 The integration still uses a few inspected native view hooks; it is not a promise
@@ -35,22 +33,16 @@ require an allowlist update. Incompatible changes may temporarily remove the
 workbench enhancement while leaving native DSH usable. The 1.0 boundary requires
 a new assessment.
 
-Seventeen published native workspace/sidebar pairs remain regression fixtures:
-0.1.7-rc.1/rc.2; 0.2.0-rc.1/rc.2; 0.2.1-alpha.1–alpha.5 and rc.1–rc.5;
-0.2.2-alpha.3/rc.1/rc.2 (rc.2 ships minified on one line). They are not shipped as
-runtime substitutes. Browser regression
-uses official 0.1.7-rc.1, 0.2.1-rc.5 and 0.2.2-rc.1 Web hosts in isolated profiles,
-including native-factory-change and lifecycle fallback checks. Empty fixture
-sessions are presented as nonblank only in the browser; no model API calls.
-Synthetic future version labels test admission, not an unreleased DSH runtime.
-Other platforms, live model turns and arbitrary third-party combinations need
-separate acceptance.
+The regression suite checks 19 native workspace and sidebar pairs from the
+published DSH packages. The exact versions are in [compatibility.json](compatibility.json).
+The shipped plugin reads the installed workspace at runtime.
 
-Release 0.6.0 passed 91 JavaScript tests and 6 installer tests; the 0.5.0 browser
-matrix (15 isolated Windows Web checks on each of the three runtimes above) also
-covers the enhancement and fallback paths. 0.6.0 additionally ran isolated Chromium
-checks against 0.2.2-rc.2 with a real profile, which is where the nested sidebar
-layout is exercised.
+The release passed 97 JavaScript tests and 6 installer tests. On macOS Desktop
+0.3.0-rc.2 we checked search, the native session menu, opening existing chats,
+and switching to a new conversation without sending a prompt. See the
+[release notes](https://github.com/Tracest/dsh-session-inbox/releases/tag/v0.6.1)
+for Windows Desktop and isolated Web test results. Live model turns, mobile
+devices and arbitrary plugin combinations remain unverified.
 
 DSH 0.2.2-alpha.2 remains excluded after native first-run acknowledgement and
 session creation failures reproduced without the plugin.
@@ -63,6 +55,9 @@ Working appears above Settled at the bottom:
 <img src="assets/working-bottom.jpg" alt="Running task in the bottom Working shelf" width="900">
 
 ## Install
+
+The unscoped npm package named `dsh-session-inbox` belongs to another project.
+Use the Git source below or the author index.
 
 In DSH Desktop, open **Plugins → Add plugin → Git source** and use:
 
