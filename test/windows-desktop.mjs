@@ -41,6 +41,7 @@ try {
   report.checks.push('Desktop loaded the packed plugin and enhanced the native workspace');
   const box = await page.locator('.dsi-root').boundingBox();
   assert.ok(box?.width > 100 && box?.height > 80, 'Workbench cannot be collapsed');
+  report.sidebar = box;
   report.checks.push('Workbench has a visible sidebar');
   const search = page.locator('.dsi-search input');
   await search.fill('inbox-win-check', { timeout: 8000 });
@@ -54,7 +55,9 @@ try {
   assert.equal(await page.evaluate(() => window.__DSH_SESSION_INBOX_BRIDGE__.enabled), true);
   assert.equal(await page.locator('[data-inbox-fallback]').count(), 0);
   report.checks.push('Original layout and back to workbench');
-  const create = page.getByRole('button', { name: /^(New Session|新建会话)$/i });
+  // Both the brand and the dedicated button expose the same accessible name.
+  const create = page.locator('button[class*="_newSession"]').and(
+    page.getByRole('button', { name: /^(New Session|新建会话)$/i }));
   await create.click({ timeout: 8000 });
   const editor = page.locator('[contenteditable="true"]:visible').first();
   await editor.click({ timeout: 8000 });
@@ -70,7 +73,7 @@ try {
   writeFileSync('windows-desktop.json', JSON.stringify(report, null, 2));
   console.log(report);
   try {
-    if (page) {
+    if (page && !report.passed) {
       console.log('UI state', await page.evaluate(() => ({
         reason: window.__DSH_SESSION_INBOX_BRIDGE__?.reason,
         mode: window.__DSH_SESSION_INBOX_HOST__?.mode,
