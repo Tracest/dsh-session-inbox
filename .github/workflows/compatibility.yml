@@ -1,6 +1,11 @@
 name: DSH compatibility
 on:
   push:
+    branches: ['**']
+    paths-ignore:
+      - '.github/workflows/windows.yml'
+      - 'test/windows-desktop.mjs'
+      - 'market/**'
   pull_request:
   workflow_dispatch:
     inputs:

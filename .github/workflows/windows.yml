@@ -15,8 +15,6 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 12
     env:
-      DSH_HOME: ${{ runner.temp }}\inbox-dsh
-      DSH_AGENTS_HOME: ${{ runner.temp }}\inbox-agents
       DSH_VERSION: 0.3.0-rc.2
       DSH_SHA512: NZ65rWC/sdicOeSLc57jshUH9ELEtakAJBkWCgR9IoEXKX/8ovks6DuJlNZ7UOp+ASKtGMRp5a4mC5FLKUQISw==
     steps:
@@ -40,6 +38,9 @@ jobs:
           7z x $payload.FullName "-o$env:RUNNER_TEMP\desktop" -y
           if ($LASTEXITCODE -ne 0) { throw "Desktop extraction failed" }
       - name: Load packed workbench in a clean desktop profile
+        env:
+          DSH_HOME: ${{ runner.temp }}\inbox-dsh
+          DSH_AGENTS_HOME: ${{ runner.temp }}\inbox-agents
         run: |
           npm install --prefix "$env:RUNNER_TEMP\driver" --ignore-scripts --no-audit --no-fund playwright-core@1.64.1
           if ($LASTEXITCODE -ne 0) { throw "Test driver installation failed" }
