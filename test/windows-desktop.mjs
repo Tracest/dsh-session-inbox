@@ -32,6 +32,7 @@ try {
     if (!page) await delay(500);
   }
   assert.ok(page, 'Desktop workspace did not open');
+  await page.bringToFront();
   await page.locator('.dsi-root').waitFor({ timeout: 45000 });
   const host = await page.evaluate(() => window.__DSH_SESSION_INBOX_HOST__);
   assert.equal(host.version, version);
@@ -53,17 +54,42 @@ try {
   assert.equal(await page.evaluate(() => window.__DSH_SESSION_INBOX_BRIDGE__.enabled), true);
   assert.equal(await page.locator('[data-inbox-fallback]').count(), 0);
   report.checks.push('Original layout and back to workbench');
+  const create = page.getByRole('button', { name: /^(New Session|新建会话)$/i });
+  await create.click({ timeout: 8000 });
+  const editor = page.locator('[contenteditable="true"]:visible').first();
+  await editor.click({ timeout: 8000 });
+  await page.keyboard.insertText('windows-inbox-input-test');
+  assert.ok((await editor.innerText()).includes('windows-inbox-input-test'));
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Backspace');
+  assert.ok(!(await editor.innerText()).includes('windows-inbox-input-test'));
+  assert.equal(await page.locator('[data-inbox-fallback]').count(), 0);
+  report.checks.push('New session accepts input and clears the draft without sending');
   report.passed = true;
 } finally {
-  console.log(report);
-  if (page) {
-    console.log('Status', await page.evaluate(() => ({
-      reason: window.__DSH_SESSION_INBOX_BRIDGE__?.reason, mode: window.__DSH_SESSION_INBOX_HOST__?.mode,
-      controls: [...document.querySelectorAll('button')].slice(0, 15).map(button => button.innerText.slice(0, 40)),
-    })));
-    await page.screenshot({ path: 'windows-desktop.png' });
-  }
   writeFileSync('windows-desktop.json', JSON.stringify(report, null, 2));
-  await browser.close();
-  if (app.exitCode === null) execFileSync('taskkill', ['/pid', String(app.pid), '/t', '/f']);
+  console.log(report);
+  try {
+    if (page) {
+      console.log('UI state', await page.evaluate(() => ({
+        reason: window.__DSH_SESSION_INBOX_BRIDGE__?.reason,
+        mode: window.__DSH_SESSION_INBOX_HOST__?.mode,
+        buttons: [...document.querySelectorAll('button')].slice(0, 15).map(button => button.ariaLabel || button.innerText.slice(0, 40)),
+        editors: [...document.querySelectorAll('textarea,[contenteditable]')].map(el => [el.tagName,el.contentEditable]),
+      })));
+      // Electron on a hosted Windows desktop may lack a composited surface.
+      const session = await page.context().newCDPSession(page);
+      const capture = session.send('Page.captureScreenshot', { fromSurface: false, format: 'png' });
+      const timeout = new Promise((_, reject) => {
+        setTimeout(() => reject(Error('Windows screenshot timed out')), 8000).unref();
+      });
+      const { data } = await Promise.race([capture, timeout]);
+      writeFileSync('windows-desktop.png', Buffer.from(data, 'base64'));
+    }
+  } catch (error) {
+    console.warn('Optional screenshot unavailable', error.message);
+  } finally {
+    await browser.close();
+    if (app.exitCode === null) execFileSync('taskkill', ['/pid', String(app.pid), '/t', '/f']);
+  }
 }
